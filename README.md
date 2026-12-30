@@ -132,6 +132,17 @@ g.ApplyBasic(g.GenerateAllTable()...)
 g.Execute()
 ```
 
+### Generate from Go models
+
+If your project already defines its models, pass them to Gen directly. GORM
+resolves table names from the models and naming strategy.
+
+```go
+g := gen.NewGenerator(gen.Config{OutPath: "internal/dal/query"})
+g.ApplyBasic(model.User{}, model.Order{})
+g.Execute()
+```
+
 ### Setup B: Interface SQL templates → reusable typed methods
 
 Define an interface with SQL comments/templates:
@@ -144,12 +155,12 @@ import "gorm.io/gen"
 type UserMethods interface {
 	// FindByID
 	//
-	// SELECT * FROM users WHERE id=@id
+	// SELECT * FROM @@table WHERE id=@id
 	FindByID(id int) gen.T
 
 	// FindByOptionalName
 	//
-	// SELECT * FROM users
+	// SELECT * FROM @@table
 	// {{where}}
 	// {{if name != ""}}
 	// name=@name
@@ -159,10 +170,10 @@ type UserMethods interface {
 }
 ```
 
-Bind the interface to a generated model/table:
+Bind the interface to a model in your project's model package.
 
 ```go
-g.ApplyInterface(func(m UserMethods) {}, g.GenerateModel("users"))
+g.ApplyInterface(func(m UserMethods) {}, model.User{})
 ```
 
 Template syntax reference exists in the test corpus: [method.go](./tests/diy_method/method.go).
