@@ -108,6 +108,37 @@ _, _ = q.User.WithContext(ctx).Where(q.User.Age.Gt(18)).Find()
 
 More runnable examples: [examples](./examples)
 
+### Reusable read-only projections in this fork
+
+The `perf/gen-read-integration` branch adds `gen.NewReadQuery`. Pass a generated
+DAO or a projection that belongs to one database. Prepare the root once,
+then supply the context and parameters for each call. Use a private,
+unmodified source query. This example uses the model and query packages
+from [the runtime tests](./tests/runtime/read_query_test.go).
+
+```go
+func makePage(db *gorm.DB) func(context.Context, uint) ([]*model.User, error) {
+    q := query.Use(db)
+    u := q.User
+    view := gen.NewReadQuery[model.User](u.WithContext(context.Background()).
+        Select(u.ID, u.Name).Order(u.ID.Asc()).Limit(2), nil)
+    return func(ctx context.Context, cursor uint) ([]*model.User, error) {
+        return view.WithContext(ctx).Where(u.ID.Gt(cursor)).Find()
+    }
+}
+```
+
+A root and its context-bound starting points can serve independent reads.
+Keep a chain with request-specific conditions local to its operation.
+The view executes a query on every call. It holds no results. The
+destination type must match the selected columns.
+
+The second argument is a primary routing function, used only by
+`OnPrimary()`. A missing route returns a query error when requested.
+To read in a transaction, create a view from a DAO bound to the current
+`tx`. The view stays on that transaction even when asked for the primary.
+Rebuild the view when the database handle changes.
+
 ## Common Setups
 
 Gen has one generator entry point (`gen.NewGenerator(gen.Config{...})`). The main knobs you typically use are:
