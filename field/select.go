@@ -36,15 +36,7 @@ func SelectColumns(stmt *gorm.Statement, columns []Expr) ([]string, bool) {
 			b.Grow(len(columns) * 32)
 		}
 		start := b.Len()
-		if c.Table != "" {
-			stmt.Dialector.QuoteTo(&b, c.Table)
-			b.WriteByte('.')
-		}
-		stmt.Dialector.QuoteTo(&b, c.Name)
-		if c.Alias != "" {
-			b.WriteString(" AS ")
-			stmt.Dialector.QuoteTo(&b, c.Alias)
-		}
+		quoteColumn(stmt, &b, c)
 		names[i] = b.String()[start:]
 		// Preserve the existing Select(string, args...) placeholder rules.
 		if i == 0 && len(columns) > 1 && strings.ContainsAny(names[i], "?@") {
@@ -52,4 +44,17 @@ func SelectColumns(stmt *gorm.Statement, columns []Expr) ([]string, bool) {
 		}
 	}
 	return names, true
+}
+
+// The caller has excluded raw and statement-dependent identifiers.
+func quoteColumn(stmt *gorm.Statement, b *strings.Builder, c clause.Column) {
+	if c.Table != "" {
+		stmt.Dialector.QuoteTo(b, c.Table)
+		b.WriteByte('.')
+	}
+	stmt.Dialector.QuoteTo(b, c.Name)
+	if c.Alias != "" {
+		b.WriteString(" AS ")
+		stmt.Dialector.QuoteTo(b, c.Alias)
+	}
 }

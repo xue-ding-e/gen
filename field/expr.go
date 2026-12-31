@@ -83,7 +83,7 @@ func (e expr) expression() clause.Expression {
 	if e.e == nil {
 		return clause.NamedExpr{SQL: "?", Vars: []interface{}{e.col}}
 	}
-	return e.e
+	return e.expanded()
 }
 
 func (e expr) ColumnName() sql { return sql(e.col.Name) }
@@ -158,7 +158,7 @@ func (e expr) RawExpr() expression {
 	if e.e == nil {
 		return e.col
 	}
-	return e.e
+	return e.expanded()
 }
 
 func (e expr) setE(expression clause.Expression) expr {
@@ -283,21 +283,17 @@ func (e expr) ConcatCol(cols ...Expr) Expr {
 // ======================== keyword ========================
 func (e expr) As(alias string) Expr {
 	if e.e != nil {
-		return e.setE(clause.Expr{SQL: "? AS ?", Vars: []interface{}{e.e, clause.Column{Name: alias}}})
+		return e.setE(clause.Expr{SQL: "? AS ?", Vars: []interface{}{e.expanded(), clause.Column{Name: alias}}})
 	}
 	e.col.Alias = alias
 	return e
 }
 
 // Desc sort by desc
-func (e expr) Desc() Expr {
-	return e.setE(clause.Expr{SQL: "? DESC", Vars: []interface{}{e.RawExpr()}})
-}
+func (e expr) Desc() Expr { return e.order(true) }
 
 // Asc sort by asc
-func (e expr) Asc() Expr {
-	return e.setE(clause.Expr{SQL: "? ASC", Vars: []interface{}{e.RawExpr()}})
-}
+func (e expr) Asc() Expr { return e.order(false) }
 
 // ======================== general experssion ========================
 func (e expr) value(value interface{}) AssignExpr {
