@@ -18,7 +18,7 @@ import (
 func newBank(db *gorm.DB, opts ...gen.DOOption) bank {
 	_bank := bank{}
 
-	_bank.bankDo.IWithDO = gen.WithDOFunc[IBankDo](_bank.bankDo.withDO)
+	_bank.bankDo.IWithDO = gen.WithDOFunc[IBankDo](_wrapBankDO)
 
 	_bank.bankDo.UseDB(db, opts...)
 	gen.UseModel(&_bank.bankDo.DO, &model.Bank{})
@@ -111,9 +111,9 @@ type IBankDo interface {
 	gen.IGenericsDo[IBankDo, *model.Bank]
 }
 
-func (b *bankDo) withDO(do gen.Dao) IBankDo {
+func _wrapBankDO(do gen.Dao) IBankDo {
 	_r := &bankDo{}
 	_r.DO = *do.(*gen.DO)
-	_r.IWithDO = gen.WithDOFunc[IBankDo](b.withDO)
+	_r.IWithDO = gen.WithDOFunc[IBankDo](_wrapBankDO)
 	return _r
 }

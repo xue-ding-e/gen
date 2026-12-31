@@ -47,7 +47,7 @@ const (
 	func new{{.ModelStructName}}(db *gorm.DB, opts ...gen.DOOption) {{.QueryStructName}} {
 		_{{.QueryStructName}} := {{.QueryStructName}}{}
 		{{if .UseGenericMode}}
-		_{{.QueryStructName}}.{{.QueryStructName}}Do.IWithDO = gen.WithDOFunc[{{.ReturnObject}}](_{{.QueryStructName}}.{{.QueryStructName}}Do.withDO)
+		_{{.QueryStructName}}.{{.QueryStructName}}Do.IWithDO = gen.WithDOFunc[{{.ReturnObject}}](_wrap{{.ModelStructName}}DO)
 		{{end}}
 		_{{.QueryStructName}}.{{.QueryStructName}}Do.UseDB(db,opts...)
 		gen.UseModel(&_{{.QueryStructName}}.{{.QueryStructName}}Do.DO, &{{.StructInfo.Package}}.{{.StructInfo.Type}}{})

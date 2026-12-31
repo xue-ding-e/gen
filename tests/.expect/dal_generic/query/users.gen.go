@@ -23,7 +23,7 @@ import (
 func newUser(db *gorm.DB, opts ...gen.DOOption) user {
 	_user := user{}
 
-	_user.userDo.IWithDO = gen.WithDOFunc[IUserDo](_user.userDo.withDO)
+	_user.userDo.IWithDO = gen.WithDOFunc[IUserDo](_wrapUserDO)
 
 	_user.userDo.UseDB(db, opts...)
 	gen.UseModel(&_user.userDo.DO, &model.User{})
@@ -909,9 +909,9 @@ func (u userDo) ColumnSearch(name string, names []string) (result []*model.User)
 	return
 }
 
-func (u *userDo) withDO(do gen.Dao) IUserDo {
+func _wrapUserDO(do gen.Dao) IUserDo {
 	_r := &userDo{}
 	_r.DO = *do.(*gen.DO)
-	_r.IWithDO = gen.WithDOFunc[IUserDo](u.withDO)
+	_r.IWithDO = gen.WithDOFunc[IUserDo](_wrapUserDO)
 	return _r
 }

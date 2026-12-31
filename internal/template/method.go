@@ -29,10 +29,10 @@ func ({{.S}} {{.TargetStruct}}Do){{.FuncSign}}{
 
 // CRUDGenericMethod generic CRUD method
 const CRUDGenericMethod = `
-func ({{.S}} *{{.QueryStructName}}Do) withDO(do gen.Dao) {{.ReturnObject}} {
+func _wrap{{.ModelStructName}}DO(do gen.Dao) {{.ReturnObject}} {
 	_r := &{{.QueryStructName}}Do{}
 	_r.DO = *do.(*gen.DO)
-	_r.IWithDO = gen.WithDOFunc[{{.ReturnObject}}]({{.S}}.withDO)
+	_r.IWithDO = gen.WithDOFunc[{{.ReturnObject}}](_wrap{{.ModelStructName}}DO)
 	return _r
 }
 `
