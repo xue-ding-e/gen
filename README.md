@@ -139,6 +139,13 @@ To read in a transaction, create a view from a DAO bound to the current
 `tx`. The view stays on that transaction even when asked for the primary.
 Rebuild the view when the database handle changes.
 
+For a generated accessor that returns the same table repeatedly, prepare
+the routing policy once with `router := gen.NewReadRouter(routeToPrimary)`.
+Use `gen.ReadQueryWithRouter[model.User](source, router)` in the accessor.
+Repeated access to the same source and router returns equal roots without
+allocating another routing policy. The router should choose a connection
+from its argument and must not capture a transaction or a request.
+
 ## Common Setups
 
 Gen has one generator entry point (`gen.NewGenerator(gen.Config{...})`). The main knobs you typically use are:

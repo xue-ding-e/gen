@@ -8,13 +8,31 @@ import (
 	"gorm.io/gorm"
 )
 
+// ReadRouter holds an immutable routing function. Prepare one router for a
+// set of table accessors that share the same routing policy.
+type ReadRouter struct {
+	primary func(*gorm.DB) *gorm.DB
+}
+
+// NewReadRouter stores a routing policy without binding a database.
+func NewReadRouter(primary func(*gorm.DB) *gorm.DB) *ReadRouter {
+	if primary == nil {
+		return nil
+	}
+	return &ReadRouter{primary: primary}
+}
+
+// A Context can contain a non-comparable value. Keep comparisons of read
+// handles independent of that value and of the router's closure.
+type readContext struct{ ctx context.Context }
+
 // ReadQuery is a read-only view of a Gen query. Keep a clean root for each
 // database and start a new chain per operation. A filtered chain belongs to
 // its caller. A view created from a transaction must stay in that transaction.
 type ReadQuery[T any] struct {
 	db      *gorm.DB
-	ctx     context.Context
-	primary func(*gorm.DB) *gorm.DB
+	binding *readContext
+	router  *ReadRouter
 	fresh   bool
 }
 
@@ -23,7 +41,13 @@ type ReadQuery[T any] struct {
 // primary function chooses the write pool. It is never called inside a
 // transaction. Without a primary function, OnPrimary returns a query error.
 func NewReadQuery[T any](root SubQuery, primary func(*gorm.DB) *gorm.DB) ReadQuery[T] {
-	return ReadQuery[T]{db: root.underlyingDB(), primary: primary, fresh: true}
+	return ReadQueryWithRouter[T](root, NewReadRouter(primary))
+}
+
+// ReadQueryWithRouter reuses a prepared router. Calling this accessor on
+// the same source and router yields equal roots without allocating a policy.
+func ReadQueryWithRouter[T any](root SubQuery, router *ReadRouter) ReadQuery[T] {
+	return ReadQuery[T]{db: root.underlyingDB(), router: router, fresh: true}
 }
 
 // Defer context binding until the operation needs a statement. Initialized
@@ -33,20 +57,20 @@ func (q ReadQuery[T]) start() *gorm.DB {
 		return q.db
 	}
 	tx := q.db.Session(&gorm.Session{Initialized: true})
-	if q.ctx != nil {
-		tx.Statement.Context = q.ctx
+	if q.binding != nil {
+		tx.Statement.Context = q.binding.ctx
 	}
 	return tx
 }
 
 func (q ReadQuery[T]) next(db *gorm.DB) ReadQuery[T] {
-	return ReadQuery[T]{db: db, primary: q.primary}
+	return ReadQuery[T]{db: db, router: q.router}
 }
 
 // WithContext derives a reusable starting point without changing its source.
 func (q ReadQuery[T]) WithContext(ctx context.Context) ReadQuery[T] {
 	if ctx != nil {
-		q.ctx = ctx
+		q.binding = &readContext{ctx: ctx}
 	}
 	q.fresh = true
 	return q
@@ -57,9 +81,9 @@ func (q ReadQuery[T]) OnPrimary() ReadQuery[T] {
 	if _, ok := q.db.Statement.ConnPool.(gorm.TxCommitter); ok {
 		return q
 	}
-	if q.primary != nil {
-		if tx := q.primary(q.start()); tx != nil {
-			return ReadQuery[T]{db: tx, primary: q.primary, fresh: true}
+	if q.router != nil && q.router.primary != nil {
+		if tx := q.router.primary(q.start()); tx != nil {
+			return ReadQuery[T]{db: tx, router: q.router, fresh: true}
 		}
 	}
 	tx := q.db.Session(&gorm.Session{})

@@ -14,6 +14,36 @@ import (
 
 type queryTraceKey struct{}
 
+type sliceContext struct {
+	context.Context
+	values []int
+}
+
+func TestReadQueryComparableAccessors(t *testing.T) {
+	root := readQueryFixture(t)
+	other := readQueryFixture(t)
+	router := NewReadRouter(func(db *gorm.DB) *gorm.DB { return db })
+	view := ReadQueryWithRouter[deleteReturningModel](root, router)
+	if n := testing.AllocsPerRun(100, func() {
+		if got := ReadQueryWithRouter[deleteReturningModel](root, router); got != view {
+			t.Fatal("rebuilt a table accessor")
+		}
+	}); n != 0 {
+		t.Fatalf("warm accessor allocated %v objects", n)
+	}
+	if ReadQueryWithRouter[deleteReturningModel](other, router) == view {
+		t.Fatal("different databases returned the same view")
+	}
+	copy := view.WithContext(sliceContext{Context: context.Background(), values: []int{1}})
+	alias := copy
+	if copy != alias || copy == view {
+		t.Fatal("unexpected context binding identity")
+	}
+	if _, err := copy.Take(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type queryTrace struct {
 	query string
 	args  []interface{}
