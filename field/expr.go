@@ -69,7 +69,7 @@ type expr struct {
 	col clause.Column
 
 	e         clause.Expression
-	buildOpts []BuildOpt
+	buildOpts columnOptions
 }
 
 func (e expr) BeCond() interface{} { return e.expression() }
@@ -102,24 +102,27 @@ const (
 	WithoutQuote
 )
 
-func (e expr) BuildColumn(stmt *gorm.Statement, opts ...BuildOpt) sql {
-	col := clause.Column{Name: e.col.Name}
-	apply := func(opt BuildOpt) {
-		switch opt {
-		case WithTable:
-			col.Table = e.col.Table
-		case WithAll:
-			col.Table = e.col.Table
-			col.Alias = e.col.Alias
-		case WithoutQuote:
-			col.Raw = true
+// Each supported option only enables a property. Repetition and order
+// don't change its effect, so field copies can keep the flags inline.
+type columnOptions uint8
+
+func (o columnOptions) with(opts []BuildOpt) columnOptions {
+	for _, opt := range opts {
+		if opt <= WithoutQuote {
+			o |= 1 << opt
 		}
 	}
-	for _, opt := range e.buildOpts {
-		apply(opt)
+	return o
+}
+
+func (e expr) BuildColumn(stmt *gorm.Statement, opts ...BuildOpt) sql {
+	flags := e.buildOpts.with(opts)
+	col := clause.Column{Name: e.col.Name, Raw: flags&(1<<WithoutQuote) != 0}
+	if flags&(1<<WithTable|1<<WithAll) != 0 {
+		col.Table = e.col.Table
 	}
-	for _, opt := range opts {
-		apply(opt)
+	if flags&(1<<WithAll) != 0 {
+		col.Alias = e.col.Alias
 	}
 	if col.Name == "*" {
 		if col.Table != "" {
@@ -164,7 +167,7 @@ func (e expr) setE(expression clause.Expression) expr {
 }
 
 func (e expr) appendBuildOpts(opts ...BuildOpt) expr {
-	e.buildOpts = append(e.buildOpts, opts...)
+	e.buildOpts = e.buildOpts.with(opts)
 	return e
 }
 

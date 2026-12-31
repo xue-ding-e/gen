@@ -9,7 +9,7 @@ import (
 
 func (e expr) selectColumn() (clause.Column, bool) {
 	c := e.col
-	return c, e.e == nil && len(e.buildOpts) == 0 && !c.Raw && c.Name != "*" &&
+	return c, e.e == nil && e.buildOpts == 0 && !c.Raw && c.Name != "*" &&
 		c.Name != clause.PrimaryKey && c.Table != clause.CurrentTable
 }
 
