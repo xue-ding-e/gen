@@ -10,6 +10,26 @@ Friendly & Safer GORM powered by Code Generation.
 [![TODOs](https://badgen.net/https/api.tickgit.com/badgen/github.com/go-gorm/gen)](https://www.tickgit.com/browse?repo=github.com/go-gorm/gen)
 [![Go.Dev reference](https://img.shields.io/badge/go.dev-reference-blue?logo=go&logoColor=white)](https://pkg.go.dev/gorm.io/gen?tab=doc)
 
+## Using this fork
+
+The maintained branch of [xue-ding-e/gen](https://github.com/xue-ding-e/gen/tree/main)
+is `main`. Keep `gorm.io/gen` in imports. Resolve a version once in the
+application module and commit its `go.mod` and `go.sum`.
+
+```sh
+version=$(go list -m -f '{{.Version}}' github.com/xue-ding-e/gen@main) &&
+go mod edit "-replace=gorm.io/gen=github.com/xue-ding-e/gen@$version" &&
+go mod download gorm.io/gen
+go list -m -json gorm.io/gen
+```
+
+Regenerate the DAO with this version to enable the typed model factory.
+Use the same dependency selection for both the generator and the application.
+This fork also provides read-only projections and per-update model isolation.
+[Typed row scanning](https://github.com/xue-ding-e/gorm-gen-typedscan)
+is an optional plugin. A new query predicate does not require a new binding.
+The badges and general guides below refer to upstream GORM Gen.
+
 ## Overview
 
 - Generate idiomatic, reusable DAO APIs from database schema and/or interface-based SQL templates
