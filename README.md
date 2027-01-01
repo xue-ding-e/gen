@@ -146,6 +146,20 @@ Repeated access to the same source and router returns equal roots without
 allocating another routing policy. The router should choose a connection
 from its argument and must not capture a transaction or a request.
 
+### Update models in this fork
+
+An update can assign keys, timestamps and other values to GORM's statement
+model before the database reports how many rows matched. This fork isolates
+the registered template for each update. A key assigned to that template
+before execution still participates in the update. Later writes do not
+inherit keys from an earlier map, including a map that matched zero rows.
+
+Use the typed struct passed to `Updates` or an explicit `Returning`
+destination to receive changes. Do not rely on map updates writing into the
+object originally supplied to `UseModel`. The template copy is shallow.
+Keep reference-valued fields, write destinations, hooks and transaction
+handles local to their operation. Always check errors and affected row counts.
+
 ## Common Setups
 
 Gen has one generator entry point (`gen.NewGenerator(gen.Config{...})`). The main knobs you typically use are:

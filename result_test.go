@@ -91,7 +91,7 @@ func BenchmarkNewResult(b *testing.B) {
 		name  string
 		model resultModel
 	}{
-		{"dynamic", dynamicModel{reflect.TypeFor[resultRow]()}},
+		{"dynamic", dynamicModel{typ: reflect.TypeFor[resultRow]()}},
 		{"generated", typedModel[resultRow]{}},
 	} {
 		b.Run(tc.name, func(b *testing.B) {

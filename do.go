@@ -82,7 +82,7 @@ func (d *DO) ReplaceConnPool(pool gorm.ConnPool) {
 
 // UseModel specify a data model structure as a source for table name
 func (d *DO) UseModel(model interface{}) {
-	d.useModel(model, dynamicModel{d.indirect(model)})
+	d.useModel(model, dynamicModel{typ: d.indirect(model), source: model})
 }
 
 func (d *DO) useModel(model interface{}, result resultModel) {
@@ -697,7 +697,7 @@ func (d *DO) FirstOrCreate() (result interface{}, err error) {
 
 // Update ...
 func (d *DO) Update(column field.Expr, value interface{}) (info ResultInfo, err error) {
-	tx := d.prepareTx()
+	tx := d.prepareUpdate(nil)
 	columnStr := column.BuildColumn(d.db.Statement, field.WithoutQuote).String()
 
 	var result *gorm.DB
@@ -717,39 +717,21 @@ func (d *DO) UpdateSimple(columns ...field.AssignExpr) (info ResultInfo, err err
 	if len(columns) == 0 {
 		return
 	}
-	tx := d.prepareTx()
-	result := tx.Clauses(d.assignSet(columns)).Omit("*").Updates(map[string]interface{}{})
+	tx := d.prepareUpdate(nil)
+	result := tx.Clauses(d.assignSet(tx.Statement, columns)).Omit("*").Updates(map[string]interface{}{})
 	return ResultInfo{RowsAffected: result.RowsAffected, Error: result.Error}, result.Error
 }
 
 // Updates ...
 func (d *DO) Updates(value interface{}) (info ResultInfo, err error) {
-	var rawTyp, valTyp reflect.Type
-
-	rawTyp = reflect.TypeOf(value)
-	if rawTyp.Kind() == reflect.Ptr {
-		valTyp = rawTyp.Elem()
-	} else {
-		valTyp = rawTyp
-	}
-
-	tx := d.prepareTx()
-	switch {
-	case d.model != nil && valTyp == d.model.modelType(): // use value mode
-		if d.backfillData == nil {
-			tx = tx.Model(value)
-		}
-	case rawTyp.Kind() == reflect.Ptr: // ignore ptr value
-	default:
-	}
-
+	tx := d.prepareUpdate(value)
 	result := tx.Updates(value)
 	return ResultInfo{RowsAffected: result.RowsAffected, Error: result.Error}, result.Error
 }
 
 // UpdateColumn ...
 func (d *DO) UpdateColumn(column field.Expr, value interface{}) (info ResultInfo, err error) {
-	tx := d.prepareTx()
+	tx := d.prepareUpdate(nil)
 	columnStr := column.BuildColumn(d.db.Statement, field.WithoutQuote).String()
 
 	var result *gorm.DB
@@ -757,9 +739,9 @@ func (d *DO) UpdateColumn(column field.Expr, value interface{}) (info ResultInfo
 	case field.Expr:
 		result = tx.UpdateColumn(columnStr, value.RawExpr())
 	case SubQuery:
-		result = d.db.UpdateColumn(columnStr, value.underlyingDB())
+		result = tx.UpdateColumn(columnStr, value.underlyingDB())
 	default:
-		result = d.db.UpdateColumn(columnStr, value)
+		result = tx.UpdateColumn(columnStr, value)
 	}
 	return ResultInfo{RowsAffected: result.RowsAffected, Error: result.Error}, result.Error
 }
@@ -769,16 +751,29 @@ func (d *DO) UpdateColumnSimple(columns ...field.AssignExpr) (info ResultInfo, e
 	if len(columns) == 0 {
 		return
 	}
-	tx := d.prepareTx()
+	tx := d.prepareUpdate(nil)
 	result := tx.Clauses(d.assignSetWithoutAutoUpdate(columns)).Omit("*").UpdateColumns(map[string]interface{}{})
 	return ResultInfo{RowsAffected: result.RowsAffected, Error: result.Error}, result.Error
 }
 
 // UpdateColumns ...
 func (d *DO) UpdateColumns(value interface{}) (info ResultInfo, err error) {
-	tx := d.prepareTx()
+	tx := d.prepareUpdate(nil)
 	result := tx.UpdateColumns(value)
 	return ResultInfo{RowsAffected: result.RowsAffected, Error: result.Error}, result.Error
+}
+
+// GORM assigns map values and timestamps to Statement.Model, even when no
+// database row matches. Use a private statement and a per-write copy of
+// the registered template. Explicit destinations keep their identity.
+func (d *DO) prepareUpdate(value interface{}) *gorm.DB {
+	tx := d.db.Session(&gorm.Session{Initialized: true})
+	if d.backfillData != nil {
+		tx.Statement.Model = d.backfillData
+	} else if d.model != nil {
+		tx.Statement.Model = d.model.updateModel(tx.Statement.Model, value)
+	}
+	return tx
 }
 
 // prepareTx returns a transaction with backfillData model if available
@@ -791,9 +786,8 @@ func (d *DO) prepareTx() *gorm.DB {
 }
 
 // assignSet fetch all set
-func (d *DO) assignSet(exprs []field.AssignExpr) (set clause.Set) {
+func (d *DO) assignSet(stmt *gorm.Statement, exprs []field.AssignExpr) (set clause.Set) {
 	set = d.assignSetWithoutAutoUpdate(exprs)
-	stmt := d.db.Session(&gorm.Session{}).Statement
 	stmt.Dest = map[string]interface{}{}
 	return append(set, callbacks.ConvertToAssignments(stmt)...)
 }
