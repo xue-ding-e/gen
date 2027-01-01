@@ -41,3 +41,17 @@ __debug_bin
 # local go build cache
 /.gocache/
 /tools/gentool/gentool
+
+# Local build outputs, profiling and SQLite sidecars
+/out/
+/.gomodcache/
+/.codegraph/
+*.pprof
+*.coverprofile
+coverage.out
+coverage.html
+*.db-shm
+*.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
